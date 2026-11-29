@@ -29,3 +29,6 @@ data/mocap/plots/whatsapp/
 # Everything derived from the capture (fits, marker tracks, reference motions,
 # reports) is participant data and the repo is public -- never commit
 data/mocap/
+
+# Private notes (meeting transcripts etc.) -- never commit
+private/
