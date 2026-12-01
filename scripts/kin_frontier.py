@@ -58,7 +58,22 @@ class OpenLoop:
 
     def predict(self, obs, deterministic=True):
         k = int(round((self.env.t - self.env._start_t) / self.env.dt))
+        if hasattr(self, "arm_log"):        # style: the arm's joints at each decision (G1 only, see style_deg)
+            self.arm_log.append((self.env.t, self.env.d.qpos[self.env._arm_q].copy()))
         return self.table[min(k, len(self.table) - 1)], None
+
+
+def style_deg(env, arm_log):
+    """How far the arm's motion is from the captured human arm (retargeted onto the robot): RMS over the 7 arm joints
+    and over the decisions from the handover to the release, in degrees. Before the handover the arm replays the
+    capture (error 0). G1 only: its arm joints are all hinges, so joint angles compare directly."""
+    ref, rate = env.ref["qpos"], env.ref["rate"]
+    errs = [q - ref[int(np.clip(round(t * rate), 0, len(ref) - 1))][env._arm_q]
+            for t, q in arm_log if t >= env.t_handover - 1e-9]
+    return float(np.degrees(np.sqrt(np.mean(np.square(errs))))) if errs else None
+
+
+STYLE_W = 0.0      # --style-weight: feasible plans score -speed + STYLE_W * style_deg (km/h per degree)
 
 
 def decision_times(env):
@@ -138,13 +153,19 @@ def evaluate(x):
     from scripts.kin_equifinality import delivery
     table = np.clip(_M @ x.reshape(len(KNOTS), -1), -1.0, 1.0)
     _env.torque_noise_sd = 0.0
+    model = OpenLoop(_env, table)
+    g1 = ENV2.get("robot") == "g1"
+    if g1:
+        model.arm_log = []
     try:
-        r, curve = delivery(_env, OpenLoop(_env, table), BEFORE_S, 0)
+        r, curve = delivery(_env, model, BEFORE_S, 0)
     except AssertionError as e:       # the scorer's own consistency checks: count it as no delivery
         return {"released": False, "why": f"scorer check: {e}"}
     out = {k: r.get(k) for k in ("released", "why", "speed_m_s", "land_x", "lateral_m", "extension_deg", "legal",
                                  "good", "p_jitter_12ms", "p_jitter_cont", "window_ms", "slope_m_per_10ms",
                                  "elevation_deg")}
+    if g1:
+        out["style_deg"] = style_deg(_env, model.arm_log)
     if P_CONT and out.get("p_jitter_cont") is not None:
         out["p_jitter_grid"], out["p_jitter_12ms"] = out["p_jitter_12ms"], out["p_jitter_cont"]
     sd, n = TORQUE_NOISE
@@ -191,6 +212,8 @@ def fitness(r, tau, target_range):
     kmh = r["speed_m_s"] * 3.6
     v = violation(r, tau, target_range)
     if v == 0.0 and r["good"]:
+        if STYLE_W > 0:       # stays far below every infeasible score (>= ~85) for any sensible weight
+            return -kmh + STYLE_W * (r.get("style_deg") or 0.0)
         return -kmh
     return 100.0 + 30.0 * max(v, 1e-3) - 0.1 * kmh
 
@@ -302,6 +325,9 @@ def main():
     p.add_argument("--warm-id", action="store_true",
                    help="--robot: also start from the inverse-dynamics commands that follow the captured arm")
     p.add_argument("--warm-zero", action="store_true", help="also start from all-zero commands")
+    p.add_argument("--style-weight", type=float, default=0.0,
+                   help="--robot g1: feasible plans score -speed + W * style_deg (RMS deg of the arm joints from the "
+                        "retargeted human arm, handover to release): trade km/h for a human-looking action; tag _sty<W>")
     p.add_argument("--out", default=str(ROOT / "results" / "kinematic" / "frontier"))
     a = p.parse_args()
     global DELIVERY
@@ -338,7 +364,12 @@ def main():
         + ("_pc" if a.p_cont else "") + ("_drag" if a.drag else "") + ("_se" if a.stiff_elbow else "") \
         + (f"_{a.delivery}" if a.delivery != "T3a" else "") \
         + (f"_tn{a.torque_noise_sd:g}".replace(".", "p") if a.torque_noise_sd > 0 else "") \
-        + (f"_lim{a.limits}" if a.limits else "") + (f"_{a.robot}" if a.robot else "")         + (f"_ats{a.arm_torque_scale:g}".replace(".", "p") if a.arm_torque_scale != 1.0 else "")
+        + (f"_lim{a.limits}" if a.limits else "") + (f"_{a.robot}" if a.robot else "")         + (f"_ats{a.arm_torque_scale:g}".replace(".", "p") if a.arm_torque_scale != 1.0 else "") \
+        + (f"_sty{a.style_weight:g}".replace(".", "p") if a.style_weight > 0 else "")
+    if a.style_weight > 0 and a.robot != "g1":
+        p.error("--style-weight needs --robot g1")
+    global STYLE_W
+    STYLE_W = a.style_weight
     import envs.legality as legality
     legality.LEGAL_EXTENSION_DEG = a.max_extension_deg    # the main process scores too (fitness/violation)
     global P_CONT
@@ -398,11 +429,13 @@ def main():
                     best = (*b, run)
             f, x, r, run = best
             prev = x
-            rec = {"angle": a.angle, "handover_s": a.handover, "env2": ENV2, "jitter_sd_ms": a.jitter_sd_ms, "max_extension_deg": a.max_extension_deg, "p_cont": a.p_cont, "delivery": a.delivery, "torque_noise_sd": a.torque_noise_sd, "noise_seeds": a.noise_seeds if a.torque_noise_sd > 0 else 0, "tau": tau, "fitness": f, "warm": run, "feasible": f < 0,
+            rec = {"angle": a.angle, "handover_s": a.handover, "env2": ENV2, "jitter_sd_ms": a.jitter_sd_ms, "max_extension_deg": a.max_extension_deg, "p_cont": a.p_cont, "delivery": a.delivery, "torque_noise_sd": a.torque_noise_sd, "noise_seeds": a.noise_seeds if a.torque_noise_sd > 0 else 0, "tau": tau, "fitness": f, "warm": run, "style_weight": STYLE_W,
+                   "feasible": bool(r.get("released") and r.get("good") and violation(r, tau, tr) == 0.0),
                    "speed_kmh": (r.get("speed_m_s") or 0) * 3.6, **r, "knots": x.reshape(len(KNOTS), -1).tolist(),
                    "knot_times_s": KNOTS.tolist()}
             results.append(rec)
-            log(f"== a{int(a.angle)} tau {tau}: {'FEASIBLE' if f < 0 else 'infeasible'} {rec['speed_kmh']:.1f} km/h "
+            log(f"== a{int(a.angle)} tau {tau}: {'FEASIBLE' if rec['feasible'] else 'infeasible'} {rec['speed_kmh']:.1f} km/h "
+                f"style {r.get('style_deg')} deg "
                 f"p_jit {r.get('p_jitter_12ms') or 0:.2f} land {r.get('land_x')} ext {r.get('extension_deg')}")
             json.dump(results, open(out / f"frontier_{tag}.json", "w"), indent=1,
                       default=lambda v: bool(v) if isinstance(v, np.bool_) else float(v))
