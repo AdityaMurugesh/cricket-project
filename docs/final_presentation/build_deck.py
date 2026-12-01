@@ -315,13 +315,15 @@ s = slide("Result 3: Does the CMA-ES Start Matter?",
           "The supervisor asked: is the two-step recipe needed, or would PPO from scratch do as well? Earlier, without "
           "noise, from-scratch PPO reached 77 km/h against 110 for the two-step bowler. Here both are scored with "
           "noise. [Numbers will be filled in from compare_cmaes_rl results of the scratch_* runs.]")
-image(s, ROOT / "results/kinematic/cmaes_vs_rl/scratch_vs_twostep.png", X0, TOP - 0.05, w=8.3, h=5.1)
-card(s, X0 + 8.55, TOP, 3.88, 5.0, "Set-up",
-     ["Same env, reward and PPO settings",
-      "From scratch: random start, 20M steps",
-      "Two-step: CMA-ES → clone → 4M PPO steps",
-      "Scored at 0 / 5 / 15 % motor noise",
-      ("Result: pending", {"bold": True, "color": MAROON})], size=14)
+SCRATCH_READY = any((ROOT / "results/kinematic/cmaes_vs_rl").glob("scratch_*_final.json"))
+image(s, ROOT / "results/kinematic/cmaes_vs_rl/scratch_vs_twostep.png", X0, TOP - 0.1, w=W)
+card(s, X0, TOP + 3.55, 6.1, 1.75, "Set-up",
+     ["Same simulator, reward and PPO settings; only the start differs",
+      "From scratch: random network, 20M steps (also scored at 6M)",
+      "Two-step: CMA-ES → clone → 4M PPO steps"], size=14)
+card(s, X0 + 6.33, TOP + 3.55, 6.1, 1.75, "Result",
+     [("pending: from-scratch runs training on the HPC (jobs 48005–48007)" if not SCRATCH_READY else
+       "[fill in from scripts/plot_scratch_vs_twostep.py table]", {"color": MAROON, "bold": True})], size=14)
 
 # --- 10. experiment 2: limits -----------------------------------------------------------------------------------
 s = slide("Result 4: Human-like vs Robot Arm Limits",

@@ -68,3 +68,9 @@ where the output is, and what is left. Newest entries go at the bottom of the lo
   speaker notes. Deck/renders/video frames are gitignored (public repo): ask before committing.
   Still open on the deck: Result 3 (from scratch) waits for jobs 48005-48007; literature slide to be checked
   against the user's mid-term review (not found on the laptop); title-slide name to confirm.
+- Item 1 scoring queued: job 48021 (`hpc/packs/scratch_score.txt` -> `scripts/prep_dec7/score_scratch.sh`), held
+  until 48005-48007 end (afterany). Scores each from-scratch policy at 20M and at the checkpoint nearest 6M, writing
+  results/kinematic/cmaes_vs_rl/scratch_<grp>_s<seed>_{final,6m}.json. Then locally: fetch those, run
+  `python scripts/plot_scratch_vs_twostep.py`, fill the deck's Result 3 card (build_deck.py), rebuild.
+  Early training check (~0.6M steps): G1 from scratch 1% good balls in the last 1000 episodes; human-limit fast 29%.
+- HPC checkout synced to origin/main (clashing untracked files moved to ~/hpc_untracked_backup_20261201).
