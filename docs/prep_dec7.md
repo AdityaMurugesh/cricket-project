@@ -15,6 +15,7 @@ where the output is, and what is left. Newest entries go at the bottom of the lo
 | 6 | Final-presentation draft: problem + lit review -> method -> analysis -> limitations | DRAFT 1 built (16 slides) | docs/final_presentation/ACOD310_endterm_bowling.pptx |
 | 7 | Fetch the final 70M tracking-RL numbers (G1 whole-body) from the HPC | DONE 1 Dec | results/kinematic/g1/track_summary.png, track_starts_*.json |
 | 8 | Teams post with updates | todo | |
+| 9 | (user, 1 Dec) G1 should look like a bowler: style-weighted CMA-ES | HPC job 48123 queued | hpc/packs/g1_style.txt |
 
 ## Log
 
@@ -74,3 +75,20 @@ where the output is, and what is left. Newest entries go at the bottom of the lo
   `python scripts/plot_scratch_vs_twostep.py`, fill the deck's Result 3 card (build_deck.py), rebuild.
   Early training check (~0.6M steps): G1 from scratch 1% good balls in the last 1000 episodes; human-limit fast 29%.
 - HPC checkout synced to origin/main (clashing untracked files moved to ~/hpc_untracked_backup_20261201).
+- The laptop watcher for 48005-48007/48021 was stopped by Claude Code (laptop low on memory); not restarted. The HPC jobs are unaffected: check with qstat next session, then fetch scratch_*.json and run plot_scratch_vs_twostep.py.
+- 19:31 local check: 48005/48006 running 1h14m, 48007 still queued, 48021 held. G1 runs at ~3.1M of 20M steps (~42k steps/min, so ~8 h total, not 3). Training episodes, last 1000: G1 scratch half-good 54-65% good at 43-46 km/h; human-limit scratch half-good 37% at 57 km/h; human-limit scratch fastest at 8.8M, 97% good at 81 km/h (two-step fastest: 91 km/h). Not yet same-noise scored.
+
+### Tue 1 Dec, evening: speed ceiling and the G1's looks (user's request)
+- The user's goal was Shoaib Akhtar's 161.3 km/h. Our ceiling, 270 deg, legal, on length: captured bowler's own hand
+  ~66 km/h; human-like arm on the captured body 94 (CMA-ES) / 91 (PPO); skeleton default motors ~130; whole G1 71.
+  The body is replayed from one amateur delivery, so the run-up/trunk part of a 160 km/h ball is missing. Proposed a
+  "faster body replay" what-if (not started; user chose the G1 looks experiment first).
+- G1 looks: measured with the new `style_deg` (RMS of the 7 G1 arm joints from the retargeted human arm, handover
+  to release). Existing G1 CMA-ES optima: 62.8 / 64.8 / 59.1 deg (tau 0 / 0.5 / 0.75). The inverse-dynamics
+  "follow the human" start: 34.3 deg and only 21.9 km/h (the G1 motors can't follow the human arm).
+- `kin_frontier.py --style-weight W` (G1 only): feasible plans score -speed + W * style_deg (km/h per degree);
+  feasibility first is kept; records now carry style_weight and a feasible flag computed from the constraints.
+  Pack g1_style: W = 0.25, 0.5, 1, 2 (tau 0, 4 ms, 270 deg) + 3x arm motors at W = 1. Job 48123 (16 CPU, ~1 h).
+  Next: compare speed vs style_deg, render the best-looking feasible plan:
+  `render_kinematic.py --robot g1 --delivery T3aL --frontier <json> --tau 0 --label ...`
+- 48007 (G1 fastest from scratch) started at ~19:40 local.
