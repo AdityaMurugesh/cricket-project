@@ -1,4 +1,0 @@
-lim_human_a270         plan_tt0.5 none     73.0 km/h  released 1/1  exact-release good 1  p1=0.94  p2=0.77  p4=0.53  p8=0.30  p12=0.20
-lim_human_a270         plan_tt0.5 t0.05    72.8 km/h  released 210/210  exact-release good 125  p1=0.53  p2=0.45  p4=0.31  p8=0.18  p12=0.12
-lim_human_a270         plan_tt0.5 t0.15    73.7 km/h  released 210/210  exact-release good 50  p1=0.22  p2=0.20  p4=0.14  p8=0.08  p12=0.06
-lim_human_a270         plan_fast  none     93.7 km/h  released 1/1  exact-release good 1  p1=0.56  p2=0.31  p4=0.16  p8=0.08  p12=0.05

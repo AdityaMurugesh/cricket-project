@@ -32,3 +32,7 @@ data/mocap/
 
 # Private notes (meeting transcripts etc.) -- never commit
 private/
+scripts/prep_dec7/*.log
+docs/final_presentation/*.pptx
+docs/final_presentation/render/
+docs/final_presentation/img/*.jpg
