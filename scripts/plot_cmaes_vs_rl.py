@@ -49,6 +49,9 @@ def main():
                          "balls at the largest motor noise: CMA-ES's best shot")
     ap.add_argument("--short-legend", action="store_true", help="panel legends give only the speeds (the key panel "
                     "says which colour is which)")
+    ap.add_argument("--seed-legend", action="store_true",
+                    help="name each line (CMA-ES / clone / RL) with its speed; extra training seeds are dashed and get "
+                         "one legend entry per kind (27 Nov meeting: say what the dashed lines are)")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     n = len(a.labels)
@@ -71,9 +74,13 @@ def main():
         if a.best_tn and len(tn) > 1:
             best = max(tn, key=lambda k: d[k][conds[-1]]["p_cont"][f"{sd:g}"])
             skip = set(tn) - {best}
-        for name, item in d.items():
-            if name.startswith("_") or name in skip:
-                continue
+        names = [nm for nm in d if not nm.startswith("_") and nm not in skip]
+        # --seed-legend: one legend entry per kind for the extra training seeds (drawn dashed), with their speed range
+        extra_kmh = {}
+        for nm in names:
+            extra_kmh.setdefault(kind(nm), []).append(d[nm]["none"]["speed_kmh"] or 0)
+        for name in names:
+            item = d[name]
             k = kind(name)
             kinds_seen.add(k)
             col, mk, short = STYLE[k]
@@ -82,8 +89,21 @@ def main():
             ys = [100 * item[c]["p_cont"][f"{sd:g}"] for c in conds]
             kmh = item["none"]["speed_kmh"] or 0
             tag = f" (τ {item['plan_tau']:g})" if k == "cmaes_tn" and a.best_tn else ""
-            ax.plot(xs, ys, ls=ls, marker=mk, color=col, lw=2, ms=6.5, mec=BG, mew=1.2,
-                    label=f"{kmh:.0f} km/h{tag}" if a.short_legend else f"{short}{tag} {kmh:.0f} km/h")
+            if a.seed_legend:
+                others = extra_kmh[k][1:]
+                if count[k] == 1:
+                    label = f"{short}{' seed 0' if others else ''}: {kmh:.0f} km/h"
+                elif count[k] == 2:
+                    rng = f"{min(others):.0f}" if round(min(others)) == round(max(others)) else \
+                        f"{min(others):.0f}-{max(others):.0f}"
+                    label = f"{short} seed{'s' if len(others) > 1 else ''} 1{'-' + str(len(others)) if len(others) > 1 else ''}" \
+                            f" (dashed): {rng} km/h"
+                else:
+                    label = None
+            else:
+                label = f"{kmh:.0f} km/h{tag}" if a.short_legend else f"{short}{tag} {kmh:.0f} km/h"
+            ax.plot(xs, ys, ls=ls, marker=mk, color=col, lw=2 if ls == "-" else 1.4, ms=6.5, mec=BG, mew=1.2,
+                    label=label, alpha=1.0 if ls == "-" else 0.75)
         ax.set_xticks(xs)
         ax.set_xticklabels(["none" if c == "none" else f"{float(c[1:]) * 100:g}%" for c in conds])
         ax.set_title(a.titles[p] if a.titles else lab, color=INK, fontsize=10.5, loc="left")
@@ -109,6 +129,12 @@ def main():
         col, mk, _ = STYLE[k]
         key.plot([0.02, 0.12], [y + 0.02, y + 0.02], color=col, lw=2, marker=mk, ms=6, transform=key.transAxes)
         key.text(0.16, y, text, fontsize=8.8, color=INK2, transform=key.transAxes)
+    if a.seed_legend:
+        y -= 0.13
+        key.plot([0.02, 0.12], [y + 0.02, y + 0.02], color=INK2, lw=1.4, ls="--", transform=key.transAxes)
+        key.text(0.16, y, "dashed: the same recipe trained again with another\nrandom seed (shows run-to-run spread)",
+                 fontsize=8.8, color=INK2, transform=key.transAxes, va="center")
+        y -= 0.06
     y -= 0.17
     env0 = json.load(open(DIR / f"{a.labels[0]}.json")).get("_env", {})
     n_st, n_dr = env0.get("starts", 21), env0.get("noise_seeds", 3)
