@@ -1,0 +1,2 @@
+# 27 Nov item 1: score the from-scratch bowlers once jobs 48005-48007 finish (one command, 8 policies in parallel)
+P=12 bash scripts/prep_dec7/score_scratch.sh
