@@ -1,0 +1,2 @@
+lim_h1_a270            cmaes_tt0.5 none     63.4 km/h  released 1/1  exact-release good 1  p1=1.00  p2=0.88  p4=0.57  p8=0.31  p12=0.21
+lim_h1_a270            cmaes_tt0.5 t0.05    62.7 km/h  released 210/210  exact-release good 193  p1=0.86  p2=0.72  p4=0.47  p8=0.25  p12=0.17

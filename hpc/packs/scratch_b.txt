@@ -1,0 +1,7 @@
+# 27 Nov meeting item 1: PPO FROM SCRATCH (no CMA-ES plan, no clone) vs the two-step recipe (CMA-ES -> clone -> PPO).
+# Same env, reward and PPO settings as the two-step runs (kin2_g1_* / kin2_v3_limhuman_*), but a random start and the default
+# exploration noise; 20M steps (two-step: ~2M step-equivalents of CMA-ES + 4M PPO) with checkpoints every 2M so the
+# comparison can be made at matched budget too. Scored afterwards with compare_cmaes_rl.py under the same motor noise.
+# G1, fastest ball (no timing target), 2 seeds
+kin2_g1_scratch_fast_a270_T3aL_0 --task kinematic2 --robot g1 --delivery T3aL --batch-size 4096 --drag --stiff-elbow --release-angle 270 --arm-handover 0.5 --timesteps 20000000 --checkpoint-every 2000000 --seed 0
+kin2_g1_scratch_fast_a270_T3aL_1 --task kinematic2 --robot g1 --delivery T3aL --batch-size 4096 --drag --stiff-elbow --release-angle 270 --arm-handover 0.5 --timesteps 20000000 --checkpoint-every 2000000 --seed 1

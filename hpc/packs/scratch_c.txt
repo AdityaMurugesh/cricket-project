@@ -1,0 +1,7 @@
+# 27 Nov meeting item 1: PPO FROM SCRATCH (no CMA-ES plan, no clone) vs the two-step recipe (CMA-ES -> clone -> PPO).
+# Same env, reward and PPO settings as the two-step runs (kin2_g1_* / kin2_v3_limhuman_*), but a random start and the default
+# exploration noise; 20M steps (two-step: ~2M step-equivalents of CMA-ES + 4M PPO) with checkpoints every 2M so the
+# comparison can be made at matched budget too. Scored afterwards with compare_cmaes_rl.py under the same motor noise.
+# skeleton bowler with human-like arm limits: 4 ms / half good and fastest
+kin2_v3_limhuman_scratch_tt0p5_j4_a270_T3a_0 --task kinematic2 --batch-size 4096 --drag --stiff-elbow --release-angle 270 --arm-handover 0.5 --limits human --timesteps 20000000 --checkpoint-every 2000000 --seed 0 --tolerance-reward-sd-ms 4 --tolerance-target 0.5
+kin2_v3_limhuman_scratch_fast_a270_T3a_0 --task kinematic2 --batch-size 4096 --drag --stiff-elbow --release-angle 270 --arm-handover 0.5 --limits human --timesteps 20000000 --checkpoint-every 2000000 --seed 0
